@@ -20,6 +20,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import claude
 from .paths import SECRET_PLACES
 
 
@@ -43,6 +44,10 @@ class Sandbox:
             if p.is_dir():
                 args += ["--tmpfs", str(p)]
             elif p.exists():
+                args += ["--ro-bind", "/dev/null", str(p)]
+        # the subscription credential is a file inside an otherwise usable folder
+        for p in claude.credential_files():
+            if p.is_file():
                 args += ["--ro-bind", "/dev/null", str(p)]
         # after the hiding, so a project inside a hidden place still works (Diwan's tests)
         args += ["--bind", str(self.project), str(self.project), "--chdir", str(self.project)]

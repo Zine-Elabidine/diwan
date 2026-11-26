@@ -12,6 +12,8 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
+from . import claude
+
 # relative to the home folder: never read or written by a tool
 SECRET_PLACES = (".diwan", ".ssh", ".aws", ".gnupg", ".azure", ".kube", ".docker",
                  ".config/gh", ".config/gcloud", ".netrc", ".git-credentials", ".curlrc",
@@ -31,6 +33,9 @@ class PathPolicy:
         self.readable = [p.resolve() for p in readable or []]
         home = (home or Path.home()).resolve()
         self.secrets = [home / p for p in SECRET_PLACES]
+        # the subscription credential: a file, not a folder (blanking ~/.claude would break
+        # a `claude` the bash tool starts), wherever the profile points
+        self.secrets += claude.credential_files()
 
     def resolve(self, path: str) -> Path:
         """The real location (symlinks followed), relative paths taken from the project."""

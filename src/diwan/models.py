@@ -11,14 +11,16 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from tarjuman import App, Provider, catalog, providers
+from tarjuman import App, Provider, TarjumanError, catalog, errors, providers
 
+from . import claude
 from .agent import Agent
 from .present import fmt_window
 
 # the model used when none is given, per provider ("local" has none: say which with -m)
 DEFAULT_MODELS = {"openrouter": "deepseek/deepseek-v4-flash", "anthropic": "claude-sonnet-5-5",
-                  "deepseek": "deepseek-v4-flash", "openai": "gpt-5"}
+                  "deepseek": "deepseek-v4-flash", "openai": "gpt-5",
+                  claude.PROVIDER: "claude-sonnet-5-5"}
 
 # how providers that show the calling app (OpenRouter) name Diwan
 APP = App("Diwan", "https://github.com/Zine-Elabidine/diwan")
@@ -48,11 +50,28 @@ class Router:
         self._clients: dict[str, Provider] = {}
 
     def client(self, name: str) -> Provider:
-        """Raises TarjumanError if the provider is unknown or its key is missing."""
+        """Raises TarjumanError if the provider is unknown, its key is missing, or a
+        subscription credential is unusable. The check runs even for a cached client, so a
+        switch back to a connection that stopped working fails before it is recorded."""
+        if name == claude.PROVIDER:
+            self._check_subscription()
         if name not in self._clients:
-            url = self.base_url if name == self.default else None
-            self._clients[name] = providers.connect(name, base_url=url, app=APP)
+            if name == claude.PROVIDER:
+                self._clients[name] = providers.connect(name, app=APP, token=claude.token)
+            else:
+                url = self.base_url if name == self.default else None
+                self._clients[name] = providers.connect(name, base_url=url, app=APP)
         return self._clients[name]
+
+    def _check_subscription(self) -> None:
+        if self.base_url:
+            raise TarjumanError(
+                errors.INVALID_REQUEST,
+                "--base-url cannot be used with the claude-code provider: its token is bound "
+                "to Anthropic's API")
+        why = claude.problem()
+        if why:
+            raise TarjumanError(errors.INVALID_CREDENTIAL, why)
 
     def ref(self, text: str) -> Ref:
         return parse(text, self.default)
@@ -107,7 +126,8 @@ def listing(query: str, default_provider: str, limit: int = 20) -> list[str]:
 
 def choices(current: Ref) -> list[str]:
     """The models a picker offers: the current one, those listed in ~/.diwan/models (one
-    `provider:model` per line), then each provider's default."""
+    `provider:model` per line), then each provider's default. Subscription entries are left
+    out while the credential is unusable, so the picker never offers a dead connection."""
     path = Path(os.environ.get("DIWAN_HOME", Path.home() / ".diwan")) / "models"
     try:
         listed = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
@@ -115,4 +135,8 @@ def choices(current: Ref) -> list[str]:
     except OSError:
         listed = []
     found = [str(current), *listed, *(f"{p}:{m}" for p, m in DEFAULT_MODELS.items())]
-    return list(dict.fromkeys(found))   # in order, once each
+    found = list(dict.fromkeys(found))   # in order, once each
+    if claude.problem():
+        prefix = claude.PROVIDER + ":"
+        found = [m for m in found if not m.startswith(prefix)]
+    return found
