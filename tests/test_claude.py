@@ -122,12 +122,12 @@ def test_malformed_profile_data_never_breaks_another_picker(tmp_path, monkeypatc
         Router("claude-code").client(claude.PROVIDER)
 
 
-def test_the_identity_line_is_prepended_only_for_this_provider():
-    ours = system_prompt(__import__("pathlib").Path("."), "m", claude.PROVIDER)
-    assert ours.startswith(claude.IDENTITY)
-    assert ours.count(claude.IDENTITY) == 1
-    other = system_prompt(__import__("pathlib").Path("."), "m", "anthropic")
-    assert claude.IDENTITY not in other
+def test_the_prompt_is_diwans_own():
+    """The client's identity is a separate first block the provider adds (tarjuman's
+    system_prefix); folding it into this string makes the API refuse the request."""
+    text = system_prompt(__import__("pathlib").Path("."), "m", claude.PROVIDER)
+    assert "You are Claude Code" not in text
+    assert text.startswith("You are Diwan")
 
 
 def test_file_tools_cannot_read_the_credential_even_through_a_symlink(tmp_path, monkeypatch):

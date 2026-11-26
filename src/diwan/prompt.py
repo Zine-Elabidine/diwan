@@ -6,8 +6,6 @@ import platform
 import time
 from pathlib import Path
 
-from . import claude
-
 BASE = """You are Diwan, a coding agent working in the user's terminal, in the project at {cwd}.
 You are running on the model `{model}` (via {provider}). If asked what model you are, say
 exactly that; don't guess.
@@ -75,10 +73,6 @@ def system_prompt(cwd: Path, model: str = "unknown", provider: str = "unknown") 
     text = BASE.format(cwd=cwd, model=model, provider=provider,
                        os=f"{platform.system()} {platform.release()}",
                        date=time.strftime("%Y-%m-%d"))
-    if provider == claude.PROVIDER:
-        # a subscription token is only accepted on requests shaped like the real client, and
-        # every one of its requests opens with this line; our own prompt follows, unchanged
-        text = f"{claude.IDENTITY}\n\n{text}"
     for name in PROJECT_FILES:
         p = cwd / name
         if p.is_file():

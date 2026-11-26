@@ -84,9 +84,11 @@ You are Claude Code, Anthropic's official CLI for Claude.
 
 It is a **prefix**, not the client's prompt: the CLI also sends side requests with a
 totally different system prompt, and the line is still block 0 there (wire doc §3). So
-Diwan keeps its own prompt verbatim as block 1 and prepends this one line. Header
-cloaking alone got an opaque 429 in the reference implementation, so the line is sent.
-Whether it is strictly required is unverified (§11-2).
+Diwan keeps its own prompt verbatim as block 1 and sends this line as a separate block 0.
+
+Measured on 2026-11-26: folding the line into Diwan's prompt (one block) is refused with
+`429 rate_limit_error: Error`; as its own block it is accepted. The line is required — a
+request with no system block gets the same 429.
 
 ### 3.1 Consequences for Diwan's request shape
 

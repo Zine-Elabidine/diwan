@@ -71,16 +71,19 @@ The proof that it is injected rather than part of Claude Code's prompt: the CLI 
 `"You are naming a coding session so the user can pick it out of a long…"` — and the
 identity line is still block 0 there.
 
-So an app can keep its own prompt untouched and prepend one line:
+**It must be its own block.** Measured against the live API on 2026-11-26
+(`claude-sonnet-5-5`, subscription token, this exact header set):
 
-```
-system[0] = identity
-system[1] = "<the app's own system prompt>"
-```
+| `system` sent | result |
+|---|---|
+| absent | `429 rate_limit_error` (message: `Error`) |
+| one block: identity + the app's prompt | `429 rate_limit_error` |
+| block 0 identity, block 1 the app's prompt | `200` |
+| one block: just the identity | `200` |
 
-Whether the line is strictly required (i.e. whether the API accepts the same headers with
-Diwan's prompt alone) is **unverified**. It is what the client always sends, and a
-third-party proxy reported a 429 without it on the CLI path, so Diwan sends it.
+So folding the line into the caller's prompt fails, and the opaque 429 is what the gate
+looks like from outside. An app keeps its own prompt untouched and sends the identity as
+a separate first block — `system_prefix` in the provider row does exactly that.
 
 ## 4. `anthropic-beta`: a core plus per-request features
 

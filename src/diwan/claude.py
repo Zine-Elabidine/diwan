@@ -19,8 +19,6 @@ from pathlib import Path
 from tarjuman import TarjumanError, errors
 
 PROVIDER = "claude-code"
-# what every request from the real client opens with; Diwan prepends it, then its own prompt
-IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude."
 
 
 def config_dir() -> Path:
