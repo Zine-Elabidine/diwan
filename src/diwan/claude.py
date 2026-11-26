@@ -56,12 +56,13 @@ def _oauth() -> dict:
             errors.INVALID_CREDENTIAL,
             f"no Claude Code credentials at {path}; set DIWAN_CLAUDE_CONFIG_DIR to another "
             "account") from None
-    except OSError as e:
+    except (OSError, ValueError) as e:   # unreadable, or not UTF-8: Claude Code's file, not ours
         raise TarjumanError(errors.INVALID_CREDENTIAL, f"cannot read {path}: {e}") from None
     try:
-        oauth = json.loads(raw).get("claudeAiOauth")
+        data = json.loads(raw)
     except ValueError:
-        oauth = None
+        data = None
+    oauth = data.get("claudeAiOauth") if isinstance(data, dict) else None
     if not isinstance(oauth, dict):
         raise TarjumanError(errors.INVALID_CREDENTIAL, f"no Claude Code login in {path}")
     return oauth

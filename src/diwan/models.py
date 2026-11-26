@@ -124,19 +124,29 @@ def listing(query: str, default_provider: str, limit: int = 20) -> list[str]:
     return lines or [f"no {provider} model matches {needle!r}"]
 
 
+# the subscription models the picker offers. Ids only: limits, prices and reasoning come
+# from the catalog. Deliberately short — which models a plan includes is not something this
+# machine can verify, and a model the plan lacks comes back as a plain error.
+SUBSCRIPTION_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5")
+
+
 def choices(current: Ref) -> list[str]:
     """The models a picker offers: the current one, those listed in ~/.diwan/models (one
-    `provider:model` per line), then each provider's default. Subscription entries are left
-    out while the credential is unusable, so the picker never offers a dead connection."""
+    `provider:model` per line), the subscription models while that credential is usable,
+    then each provider's default. Subscription entries are left out while it is not, so the
+    picker never offers a dead connection."""
     path = Path(os.environ.get("DIWAN_HOME", Path.home() / ".diwan")) / "models"
     try:
         listed = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
                   if line.strip() and not line.startswith("#")]
     except OSError:
         listed = []
+    usable = claude.problem() is None
     found = [str(current), *listed, *(f"{p}:{m}" for p, m in DEFAULT_MODELS.items())]
+    if usable:
+        found += [f"{claude.PROVIDER}:{m}" for m in SUBSCRIPTION_MODELS]
     found = list(dict.fromkeys(found))   # in order, once each
-    if claude.problem():
+    if not usable:
         prefix = claude.PROVIDER + ":"
         found = [m for m in found if not m.startswith(prefix)]
     return found

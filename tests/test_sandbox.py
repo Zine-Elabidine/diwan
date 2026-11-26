@@ -41,6 +41,24 @@ def test_credentials_are_hidden(tmp_path):
     assert "id_ed25519" not in out and "password" not in out and "end" in out
 
 
+def test_a_credential_inside_the_project_stays_hidden(tmp_path, monkeypatch):
+    """The project mount comes after the secret masking; a profile under the project would
+    be exposed by it unless the credential is masked again afterwards."""
+    project, home = tmp_path / "project", tmp_path / "home"
+    profile = project / "profile"
+    profile.mkdir(parents=True)
+    home.mkdir()
+    (profile / ".credentials.json").write_text("SECRET")
+    (project / "ordinary.txt").write_text("VISIBLE")
+    monkeypatch.setenv("DIWAN_CLAUDE_CONFIG_DIR", str(profile))
+    box = sandbox.Sandbox(project, home, fresh_tmp=False)
+    out = default_tools(box)["bash"].run(
+        ToolContext(PathPolicy(project, home=home)),
+        command=f"cat {profile}/.credentials.json; cat {project}/ordinary.txt; echo end")
+    assert "SECRET" not in out          # masked even though the project exposes the folder
+    assert "VISIBLE" in out and "end" in out
+
+
 def test_the_network_can_be_cut(tmp_path):
     out = bash(tmp_path, "python3 -c \"import socket; socket.create_connection(('1.1.1.1', 53), 3)\"",
                network=False)

@@ -104,7 +104,22 @@ def test_the_picker_hides_a_dead_connection(tmp_path, monkeypatch):
     current = Ref("openrouter", "deepseek/deepseek-v4-flash")
     assert not [m for m in choices(current) if m.startswith("claude-code:")]
     use(monkeypatch, profile(tmp_path))
-    assert f"claude-code:{DEFAULT_MODELS['claude-code']}" in choices(current)
+    offered = choices(current)
+    assert f"claude-code:{DEFAULT_MODELS['claude-code']}" in offered
+    assert {"claude-code:claude-opus-5-5", "claude-code:claude-sonnet-5-5",
+            "claude-code:claude-haiku-4-5"} <= set(offered)
+
+
+@pytest.mark.parametrize("raw", [b"[]", b"null", b'"text"', b"\xff\xfe\x00bad"])
+def test_malformed_profile_data_never_breaks_another_picker(tmp_path, monkeypatch, raw):
+    d = tmp_path / "bad"
+    d.mkdir()
+    (d / ".credentials.json").write_bytes(raw)
+    use(monkeypatch, d)
+    assert claude.problem()                     # a sentence, not an exception
+    assert choices(Ref("openrouter", "m"))      # other providers still offer models
+    with pytest.raises(TarjumanError):
+        Router("claude-code").client(claude.PROVIDER)
 
 
 def test_the_identity_line_is_prepended_only_for_this_provider():

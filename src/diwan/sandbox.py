@@ -46,11 +46,12 @@ class Sandbox:
             elif p.exists():
                 args += ["--ro-bind", "/dev/null", str(p)]
         # the subscription credential is a file inside an otherwise usable folder
+        # after the hiding, so a project inside a hidden place still works (Diwan's tests)
+        args += ["--bind", str(self.project), str(self.project), "--chdir", str(self.project)]
+        # after the project mount too: a profile inside the project would be exposed by it
         for p in claude.credential_files():
             if p.is_file():
                 args += ["--ro-bind", "/dev/null", str(p)]
-        # after the hiding, so a project inside a hidden place still works (Diwan's tests)
-        args += ["--bind", str(self.project), str(self.project), "--chdir", str(self.project)]
         for p in _git_protected(self.project):
             args += ["--ro-bind", str(p), str(p)]
         if not self.network:
