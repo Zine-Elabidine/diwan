@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from tarjuman import Event, TarjumanError, ToolCall, ToolResult, Usage
+from tarjuman import Event, Limits, TarjumanError, ToolCall, ToolResult, Usage
 
 from .context import ContextUse
 
@@ -74,6 +74,7 @@ class TurnEnded:
     steps: int
     usage: Usage
     error: str | None = None
+    plan: Limits | None = None   # a subscription's windows, when the provider reported them
 
 
 UIEvent = (StateChanged | ToolStarted | ToolFinished | Retrying | UserAdded | ChildEvent

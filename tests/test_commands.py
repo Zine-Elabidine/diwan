@@ -50,7 +50,7 @@ def test_plain_commands(monkeypatch, tmp_path, capsys):
         {"openrouter": []})
     out = capsys.readouterr().out
     assert code == 0
-    assert "/model" in out and "/cost" in out and "Ctrl-C stops the agent" in out   # /help
+    assert "/model" in out and "/usage" in out and "Ctrl-C stops the agent" in out   # /help
     assert "openrouter:deepseek/deepseek-v4-flash" in out                             # /model
     assert "reasoning shown" in out                                                   # /think
     assert "unknown command /nonsense (/help)" in out

@@ -31,7 +31,7 @@ from .log import Log
 from .models import Ref, Router, choices
 from .diff import Change, change
 from .diffview import DiffView
-from .present import (child_line, fmt_context, fmt_cost, fmt_tokens, fmt_usage, short,
+from .present import (child_line, fmt_context, fmt_cost, fmt_plan, fmt_tokens, fmt_usage, short,
                       summarize_call, turn_mark)
 from .session import Approvals, Session
 from .theme import ink
@@ -371,9 +371,15 @@ class SessionPane(Vertical):
             t.append("●", style=c.success)
             t.append(" ready", style=c.dim)
         spent = self.agent.total
-        cost = fmt_cost(spent.cost) if spent.cost is not None else "–"
         total_in = spent.input + spent.cache_read + spent.cache_write
-        t.append(f"   {fmt_tokens(total_in)} ↑ {fmt_tokens(spent.output)} ↓  {cost}", style=c.dim)
+        t.append(f"   {fmt_tokens(total_in)} ↑ {fmt_tokens(spent.output)} ↓", style=c.dim)
+        plan = getattr(self.agent.provider, "limits", None)
+        if plan is not None:   # a subscription: what is spent is plan usage, not money
+            text, style = fmt_plan(plan)
+            t.append(f"  {text}", style=style if style != "dim" else c.dim)
+        else:
+            cost = fmt_cost(spent.cost) if spent.cost is not None else "–"
+            t.append(f"  {cost}", style=c.dim)
         ctx, style = fmt_context(self.agent.context_use)
         t.append(f"   {ctx}", style=style if style != "dim" else c.dim)
         if self.prompt_id:

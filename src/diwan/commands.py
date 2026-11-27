@@ -12,7 +12,7 @@ from tarjuman import TarjumanError
 
 from . import mcp, memory, skills
 from .models import listing
-from .present import fmt_notes, fmt_usage
+from .present import fmt_notes, fmt_usage, plan_detail
 from .session import Session
 
 Effect = Literal["exit", "think", "new", "model", "compact", "rewind"]
@@ -70,6 +70,13 @@ def _mcp(s: Session, rest: str) -> Reply:
     return Reply(mcp.describe(mcp.current), "block")
 
 
+def _usage(s: Session, rest: str) -> Reply:
+    """Tokens, then the plan's windows when the provider reports them, else the cost."""
+    plan = getattr(s.agent.provider, "limits", None)
+    body = fmt_usage(s.agent.total, cost=plan is None)
+    return Reply(f"{body}\n{plan_detail(plan)}", "block") if plan is not None else Reply(body)
+
+
 def _new(s: Session, rest: str) -> Reply:
     log = s.new()
     return Reply(f"new session {log.id}", effect="new")
@@ -94,8 +101,8 @@ COMMANDS = [
     Command("mcp", "[reload]", "MCP servers and their tools (from ~/.diwan/mcp.json); reload: "
             "read the file again now (it is also read when it changes)", _mcp,
             busy_ok=lambda rest: True),
-    Command("cost", "", "tokens and cost for this session",
-            lambda s, rest: Reply(fmt_usage(s.agent.total))),
+    Command("usage", "", "tokens, and the plan's windows (or the session cost)",
+            _usage, aliases=("cost",)),
     Command("rewind", "[n]", "go back to before your last message (or the n-th last) to edit "
             "it; the log keeps the old branch", _rewind, busy_ok=lambda rest: False),
     Command("new", "", "start a new session", _new, busy_ok=lambda rest: False),

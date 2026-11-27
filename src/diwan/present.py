@@ -4,9 +4,10 @@ one-line summaries of tool calls, previews of file changes, how a turn ended."""
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
-from tarjuman import ToolCall, Usage
+from tarjuman import Limits, ToolCall, Usage
 
 from .context import ContextUse
 from .events import ChildEvent, ContextSummarized, Reason, ToolFinished, ToolStarted, TurnEnded
@@ -38,13 +39,47 @@ def fmt_cost(c: float) -> str:
     return f"${c:.4f}"
 
 
-def fmt_usage(u: Usage) -> str:
+def fmt_usage(u: Usage, cost: bool = True) -> str:
+    """Tokens, and the cost when there is one to report (a subscription has none)."""
     total_in = u.input + u.cache_read + u.cache_write
     parts = [f"{fmt_tokens(total_in)} in" + (f" ({fmt_tokens(u.cache_read)} cached)" if u.cache_read else ""),
              f"{fmt_tokens(u.output)} out"]
-    if u.cost is not None:
+    if cost and u.cost is not None:
         parts.append(fmt_cost(u.cost))
     return " · ".join(parts)
+
+
+def fmt_plan(plan: Limits) -> tuple[str, str]:
+    """`plan 5h 0% · 7d 13%` and a style that warms up as a window fills. A subscription
+    account reports these windows on every response; there is no dollar cost to show."""
+    parts, worst = [], 0.0
+    for label, window in (("5h", plan.five_hour), ("7d", plan.weekly)):
+        if window is None:
+            continue
+        if window.utilization is None:
+            parts.append(f"{label} ?")
+            continue
+        parts.append(f"{label} {window.utilization:.0%}")
+        worst = max(worst, window.utilization)
+    style = "red" if worst >= 0.95 else "yellow" if worst >= 0.8 else "dim"
+    return "plan " + " · ".join(parts or ["?"]), style
+
+
+def plan_detail(plan: Limits) -> str:
+    """`/usage`: each window with its reset time and status."""
+    lines = []
+    for label, window in (("5h", plan.five_hour), ("7d", plan.weekly)):
+        if window is None:
+            continue
+        bits = []
+        if window.utilization is not None:
+            bits.append(f"{window.utilization:.0%} used")
+        if window.reset:
+            bits.append("resets " + time.strftime("%a %H:%M", time.localtime(window.reset)))
+        if window.status:
+            bits.append(window.status)
+        lines.append(f"{label}: " + " · ".join(bits))
+    return "\n".join(lines)
 
 
 def short(text: str) -> str:

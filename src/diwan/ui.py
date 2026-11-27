@@ -16,7 +16,7 @@ from tarjuman import BlockStart, ReasoningDelta, TextDelta, ToolCall, ToolCallDe
 from .context import ContextUse
 from .events import (ChildEvent, ContextChanged, ContextCleared, ContextSummarized, Retrying,
                      StateChanged, ToolFinished, ToolStarted, TurnEnded, UIEvent)
-from .present import (child_line, fmt_context, fmt_cost, fmt_usage, preview, short,
+from .present import (child_line, fmt_context, fmt_cost, fmt_plan, fmt_usage, preview, short,
                       summarize_call, turn_mark)
 from .session import Approvals
 from .tools import Tool
@@ -133,9 +133,12 @@ class Terminal:
             mark = turn_mark(ev.reason)
             footer = Text()
             footer.append(mark[0], style=mark[1])
-            footer.append(f"  {ev.steps} step{'s' if ev.steps != 1 else ''} · {fmt_usage(ev.usage)}",
-                          style="dim")
-            if self.session.cost is not None:
+            footer.append(f"  {ev.steps} step{'s' if ev.steps != 1 else ''} · "
+                          f"{fmt_usage(ev.usage, cost=ev.plan is None)}", style="dim")
+            if ev.plan is not None:   # a subscription: plan usage, never a dollar figure
+                text, style = fmt_plan(ev.plan)
+                footer.append(f" · {text}", style=style)
+            elif self.session.cost is not None:
                 footer.append(f" · session {fmt_cost(self.session.cost)}", style="dim")
             if self.context is not None:
                 text, style = fmt_context(self.context)

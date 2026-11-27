@@ -496,7 +496,7 @@ class Agent:
         self._context_changed()
         self.log.append(Kind.TURN_END, {"reason": reason, "steps": steps, "usage": usage.__dict__,
                                      **({"error": error} if error else {})})
-        ended = TurnEnded(reason, steps, usage, error)
+        ended = TurnEnded(reason, steps, usage, error, getattr(self.provider, "limits", None))
         self.on(StateChanged("idle"))
         self.on(ended)
         return ended
