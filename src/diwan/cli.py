@@ -13,7 +13,7 @@ from typing import TextIO
 from rich.text import Text
 from tarjuman import TarjumanError, ToolCall, Usage, errors, providers
 
-from . import __version__, acp, commands, mcp, memory, sandbox, skills
+from . import __version__, acp, commands, mcp, memory, plan, sandbox, skills
 from .agent import Agent, Limits
 from .events import UIEvent
 from .log import Log
@@ -223,6 +223,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.prompt:
+        spent = plan.blocked(ref.provider)
+        if spent:   # the last response said the window is gone: don't pay for retries
+            c.print(Text(f"diwan: {spent}", style="red"))
+            return 1
         ended = session.agent.turn(args.prompt)
         return 0 if ended.reason == "done" else 1
 

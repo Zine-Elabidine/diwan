@@ -17,7 +17,7 @@ from tarjuman import (BlockEnd, BlockStart, Cancel, Event, Finish, Message, Prov
 from tarjuman import Tool as Definition
 from tarjuman import ToolsAdded
 
-from . import clearing, prompt, summary
+from . import clearing, plan, prompt, summary
 from .context import ContextManager, ContextUse
 from .events import (ChildEvent, ContextChanged, ContextCleared, ContextSummarized, Reason, Retrying,
                      StateChanged, ToolFinished, ToolStarted, TurnEnded, UIEvent, UserAdded)
@@ -496,7 +496,10 @@ class Agent:
         self._context_changed()
         self.log.append(Kind.TURN_END, {"reason": reason, "steps": steps, "usage": usage.__dict__,
                                      **({"error": error} if error else {})})
-        ended = TurnEnded(reason, steps, usage, error, getattr(self.provider, "limits", None))
+        limits = getattr(self.provider, "limits", None)
+        if limits is not None:   # so a later one-shot can refuse before spending retries
+            plan.save(self.provider.provider, limits)
+        ended = TurnEnded(reason, steps, usage, error, limits)
         self.on(StateChanged("idle"))
         self.on(ended)
         return ended
