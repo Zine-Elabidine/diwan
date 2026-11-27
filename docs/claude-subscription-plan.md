@@ -339,9 +339,13 @@ would break a `claude` launched from Diwan's bash tool. `PathPolicy.secret()` ma
 `real == s`, so a file entry works, and `resolve()` follows symlinks, so a symlinked
 custom folder is covered.
 
-**`src/diwan/tui.py` and `src/diwan/present.py` — cost.** See §11-3: the fix belongs on
-the usage record, not on the footer. Exact shape is the reviewer's question in the
-response document.
+**`src/diwan/tui.py`, `src/diwan/ui.py`, `src/diwan/present.py`, `src/diwan/commands.py`
+— usage instead of cost.** Built. Anthropic reports a subscription's five-hour and
+seven-day windows on every response (`anthropic-ratelimit-unified-*`), so Tarjuman parses
+them into `Limits` and keeps the last values on the client (`provider.limits`). Diwan
+shows `plan 5h 0% · 7d 13%` in both footers (yellow at 80%, red at 95%) and `/usage`
+lists each window with its reset time and status; `/cost` stays as an alias. Providers
+that report no windows keep showing the cost as before.
 
 ### 5.3 What does not move
 
@@ -450,11 +454,12 @@ what unlocks rate limits or attribution, the metadata field becomes part of the 
    per request, so it can live in Diwan's prompt builder and be dropped for any other
    provider. The alternative — a generic `system_prefix` row field honored in
    `Anthropic.body()` — is cleaner conceptually but adds library surface for one caller.
-3. **Cost provenance.** Calls are free to the user. The review is right that the
-   footer is the wrong place. Proposal: `Usage` carries a flag distinguishing a
-   reported cost from a catalog-filled estimate; Diwan renders plan usage as `plan`,
-   estimates as `~$x`, and keeps per-turn lines so a mixed session is honest. Q: a
-   boolean on `Usage`, or a separate notional field?
+3. **Cost provenance.** Resolved for subscriptions: a plan has usage, not prices, and the
+   windows are reported by the API, so the footer and `/usage` show them and no dollar
+   figure. Still open for API-key providers: Tarjuman fills a missing cost from the
+   catalog, so an Anthropic API session shows an estimate as if it were a charge. The
+   review's earlier proposal (a `reported` vs `estimated` source on `Usage`) is the way
+   to close that, and it no longer needs to touch the subscription path.
 4. **Naming.** `claude-code` as the provider id (refs read
    `claude-code:claude-sonnet-5-5`). It also lands in session logs, and replay keys on
    `(provider, protocol, model)`, so a session alternating with `anthropic:` will not
